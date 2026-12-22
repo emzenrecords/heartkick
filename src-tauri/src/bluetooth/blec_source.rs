@@ -136,48 +136,67 @@ mod desktop {
         battery_slot: Arc<Mutex<Option<u8>>>,
     ) -> Result<()> {
         let adapter = get_adapter(cache).await?;
-        let mut events = adapter.events().await.context("BLE event stream")?;
-
         let target: btleplug::api::BDAddr = address_str
             .parse()
             .map_err(|_| anyhow!("invalid BLE address: {address_str}"))?;
 
         // Stop any in-progress scan (e.g. user clicked Connect during a scan).
         adapter.stop_scan().await.ok();
-        adapter
-            .start_scan(ScanFilter::default())
-            .await
-            .context("start_scan")?;
 
-        // Wait up to 10 s for the target device to appear in the event stream.
-        // Only DeviceDiscovered is checked — DeviceUpdated is a re-advertisement
-        // of a device we may already know about and incurs an extra properties()
-        // round-trip that slows discovery.
-        let found_result: Result<Peripheral> = timeout(Duration::from_secs(10), async {
-            loop {
-                match events.next().await {
-                    Some(CentralEvent::DeviceDiscovered(id)) => {
-                        if let Ok(p) = adapter.peripheral(&id).await {
-                            if let Some(props) = p.properties().await.ok().flatten() {
-                                if props.address == target {
-                                    return Ok(p);
+        // Check peripherals already discovered by an earlier scan on this
+        // cached adapter — btleplug won't emit DeviceDiscovered again for them.
+        let mut cached_found: Option<Peripheral> = None;
+        if let Ok(peripherals) = adapter.peripherals().await {
+            for p in peripherals {
+                if let Some(props) = p.properties().await.ok().flatten() {
+                    if props.address == target {
+                        cached_found = Some(p);
+                        break;
+                    }
+                }
+            }
+        }
+
+        let found = if let Some(p) = cached_found {
+            p
+        } else {
+            let mut events = adapter.events().await.context("BLE event stream")?;
+            adapter
+                .start_scan(ScanFilter::default())
+                .await
+                .context("start_scan")?;
+
+            // Wait up to 10 s for the target device to appear in the event stream.
+            // Listen for both DeviceDiscovered and DeviceUpdated so devices that
+            // were already cached by btleplug still resolve on re-advertisement.
+            let found_result: Result<Peripheral> = timeout(Duration::from_secs(10), async {
+                loop {
+                    match events.next().await {
+                        Some(
+                            CentralEvent::DeviceDiscovered(id) | CentralEvent::DeviceUpdated(id),
+                        ) => {
+                            if let Ok(p) = adapter.peripheral(&id).await {
+                                if let Some(props) = p.properties().await.ok().flatten() {
+                                    if props.address == target {
+                                        return Ok(p);
+                                    }
                                 }
                             }
                         }
+                        None => return Err(anyhow!("BLE event stream closed")),
+                        _ => {}
                     }
-                    None => return Err(anyhow!("BLE event stream closed")),
-                    _ => {}
                 }
-            }
-        })
-        .await
-        .map_err(|_| anyhow!("device {address_str} not found within 10 s"))
-        .and_then(|r| r.context("device discovery"));
+            })
+            .await
+            .map_err(|_| anyhow!("device {address_str} not found within 10 s"))
+            .and_then(|r| r.context("device discovery"));
 
-        // Always stop scanning regardless of whether discovery succeeded.
-        adapter.stop_scan().await.ok();
+            // Always stop scanning regardless of whether discovery succeeded.
+            adapter.stop_scan().await.ok();
 
-        let found = found_result?;
+            found_result?
+        };
 
         found.connect().await.context("connect")?;
         found
