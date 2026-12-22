@@ -110,12 +110,7 @@ const TABS: { id: Tab; icon: ComponentChildren; label: string }[] = [
 
 export function HeartIcon({ size = 22 }: { size?: number }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 100"
-      xmlns="http://www.w3.org/2000/svg"
-    >
+    <svg width={size} height={size} viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="hk-heart-grad" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stop-color="#ff3366" />
@@ -228,9 +223,7 @@ function App() {
             )}
             {tab === "metrics" && <MetricsPage snapshot={snapshot} recent={recent} />}
             {tab === "integrations" && <IntegrationsPage />}
-            {tab === "settings" && (
-              <SettingsPage snapshot={snapshot} onLocaleChange={setLocale} />
-            )}
+            {tab === "settings" && <SettingsPage snapshot={snapshot} onLocaleChange={setLocale} />}
             {tab === "logs" && <LogsPage />}
           </div>
         </main>

@@ -46,9 +46,7 @@ export function DevicePanel({
       if (evt.type !== "device_found") return;
       const d = evt.device;
       if (!all && !d.advertises_hr) return;
-      setDevices((prev) =>
-        prev.some((x) => x.address === d.address) ? prev : [...prev, d],
-      );
+      setDevices((prev) => (prev.some((x) => x.address === d.address) ? prev : [...prev, d]));
     });
 
     let found: DeviceInfo[] = [];
@@ -230,11 +228,7 @@ export function DevicePanel({
                   onClick={() => connect(d)}
                   disabled={connecting !== null || isCurrent}
                 >
-                  {isCurrent
-                    ? "Connected"
-                    : connecting === d.address
-                      ? "Connecting…"
-                      : "Connect"}
+                  {isCurrent ? "Connected" : connecting === d.address ? "Connecting…" : "Connect"}
                 </button>
               </li>
             );

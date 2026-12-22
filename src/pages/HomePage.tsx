@@ -117,7 +117,10 @@ export function HomePage({ snapshot, onGoToSettings, onGoToMetrics }: Props) {
             defaultAutoSave={true}
             onConnected={() => {
               finishOnboarding();
-              api.getConfig().then(setConfig).catch(() => {});
+              api
+                .getConfig()
+                .then(setConfig)
+                .catch(() => {});
             }}
           />
 
@@ -146,7 +149,7 @@ export function HomePage({ snapshot, onGoToSettings, onGoToMetrics }: Props) {
   const activeLabel =
     snapshot?.device_address && snapshot.device_address === savedAddr && savedName
       ? savedName
-      : snapshot?.device_address ?? savedName ?? "No device";
+      : (snapshot?.device_address ?? savedName ?? "No device");
 
   return (
     <div class="space-y-6">
@@ -288,8 +291,7 @@ export function HomePage({ snapshot, onGoToSettings, onGoToMetrics }: Props) {
             </strong>
           </span>
           <span>
-            Samples:{" "}
-            <strong class="font-medium text-white/75">{session?.samples ?? 0}</strong>
+            Samples: <strong class="font-medium text-white/75">{session?.samples ?? 0}</strong>
           </span>
         </div>
         <button
