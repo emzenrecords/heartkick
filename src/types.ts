@@ -58,7 +58,11 @@ export interface WebhookConfig {
 
 export interface AppConfig {
   general: { locale: string; log_level: string };
-  bluetooth: { device_address: string | null; auto_reconnect: boolean };
+  bluetooth: {
+    device_address: string | null;
+    device_name: string | null;
+    auto_reconnect: boolean;
+  };
   api: {
     http_enabled: boolean;
     http_bind: string;

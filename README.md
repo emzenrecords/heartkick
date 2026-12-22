@@ -1,12 +1,23 @@
-<p align="center">
+﻿<p align="center">
   <img src="src-tauri/icons/icon.png" width="120" alt="heartkick" />
 </p>
 
-<h1 align="center">heartkick</h1>
+<h1 align="center">heartkick <small>(emzenrecords fork)</small></h1>
+
+> **Forked from [`dhopcs/heartkick`](https://github.com/dhopcs/heartkick)** — see [`CHANGELOG.md`](./CHANGELOG.md) for full details and [`GEMINI.md`](./GEMINI.md) for the project architecture guide.
+
+## What's Different in This Fork
+
+- **Garmin / Windows BLE Connection Fix**: Checks cached `btleplug` peripherals before rescanning and handles `CentralEvent::DeviceUpdated` so watches like the **Garmin Forerunner 165** connect reliably instead of timing out with `device ... not found within 10 s`.
+- **Live Hot-Reload Integrations (No Restart Needed)**: Saving changes on the **Integrations** page immediately starts, stops, or rebinds the OBS Overlay server, Prometheus `/metrics` server, OSC output, and Webhooks without restarting the app.
+- **Redesigned Home & First-Run Onboarding**: First-time users get a guided Scan & Pair setup card (with a **Skip for now** option). The Home dashboard now features a live connection & battery pill, dynamic Heart Rate Zone badge, ambient pulse glow, quick Min/Avg/Max/HRV stats, and 1-click Reconnect.
+- **Devices Consolidated into Settings & Easier Auto-Connect**: Device scanning, pairing, friendly device names, and Auto-Connect toggles are unified inside **Settings** for a cleaner 5-tab navigation bar.
+- **Custom Fork App Icon**: Fresh obsidian-and-gradient Heart + ECG pulse icon across desktop and mobile builds.
+- **Developer Guide (`GEMINI.md`)**: Full architecture and module map to make future customization easy.
 
 <p align="center">
-  <a href="https://github.com/dhopcs/heartkick/actions/workflows/ci.yml"><img src="https://github.com/dhopcs/heartkick/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/dhopcs/heartkick/actions/workflows/build.yml"><img src="https://github.com/dhopcs/heartkick/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
+  <a href="https://github.com/emzenrecords/heartkick/actions/workflows/ci.yml"><img src="https://github.com/emzenrecords/heartkick/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/emzenrecords/heartkick/actions/workflows/build.yml"><img src="https://github.com/emzenrecords/heartkick/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
   <img src="https://img.shields.io/badge/rust-stable-orange?logo=rust" alt="Rust" />
   <img src="https://img.shields.io/badge/tauri-2-blue?logo=tauri" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20macos%20%7C%20android-lightgrey" alt="Platforms" />

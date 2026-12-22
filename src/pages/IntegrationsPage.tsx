@@ -19,6 +19,9 @@ const emptyWebhook = (): WebhookConfig => ({
 export function IntegrationsPage() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     api.getConfig().then(setConfig);
@@ -30,16 +33,49 @@ export function IntegrationsPage() {
 
   async function save() {
     if (!config) return;
-    await api.saveConfig(config);
-    setSavedAt(Date.now());
+    setSaving(true);
+    setError(null);
+    try {
+      await api.saveConfig(config);
+      setSavedAt(Date.now());
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+    }
   }
+
+  function copyText(key: string, text: string) {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1800);
+  }
+
+  const activeWebhooks = config.integrations.webhooks.filter((w) => w.enabled).length;
 
   return (
     <div class="space-y-6 pb-20">
-      <h2 class="text-lg font-semibold">Integrations</h2>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-semibold tracking-tight">Integrations</h2>
+          <p class="mt-0.5 text-xs text-white/45">
+            Stream heart rate data to OBS, VRChat OSC, Prometheus, or custom webhooks.
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          Applies live — no restart needed
+        </span>
+      </div>
+
+      {error && (
+        <div class="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          Failed to apply changes: {error}
+        </div>
+      )}
 
       {/* Overlay */}
-      <SubSection title="Overlay">
+      <SubSection title="OBS / Browser Overlay" active={config.integrations.overlay.enabled}>
         <Toggle
           label="Enable overlay server"
           value={config.integrations.overlay.enabled}
@@ -55,7 +91,7 @@ export function IntegrationsPage() {
         />
         <Field label="Bind address">
           <input
-            class="w-full rounded-md bg-white/10 px-3 py-1.5 font-mono text-sm"
+            class="w-full rounded-lg border border-white/10 bg-white/10 px-3 py-1.5 font-mono text-sm"
             value={config.integrations.overlay.bind}
             onInput={(e) =>
               update((c) => ({
@@ -69,26 +105,38 @@ export function IntegrationsPage() {
           />
         </Field>
         {config.integrations.overlay.enabled && (
-          <p class="text-xs text-white/40">
-            Browser source URL:{" "}
-            <a
-              class="font-mono text-white/60 underline decoration-white/20 hover:text-white"
-              href={`http://${config.integrations.overlay.bind}/`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              http://{config.integrations.overlay.bind}/
-            </a>
-            <span class="ml-2 text-amber-400/80">
-              (save &amp; restart the app to apply changes)
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs">
+            <span class="text-white/50">
+              Browser source URL:{" "}
+              <a
+                class="font-mono text-white/80 underline decoration-white/25 hover:text-white"
+                href={`http://${config.integrations.overlay.bind}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                http://{config.integrations.overlay.bind}/
+              </a>
             </span>
-          </p>
+            <button
+              type="button"
+              class="rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/75 hover:bg-white/15"
+              onClick={() => copyText("overlay", `http://${config.integrations.overlay.bind}/`)}
+            >
+              {copiedKey === "overlay" ? "Copied!" : "Copy URL"}
+            </button>
+          </div>
         )}
         <OverlayHtmlEditor />
       </SubSection>
 
       {/* Prometheus */}
-      <SubSection title="Prometheus">
+      <SubSection
+        title="Prometheus"
+        active={
+          config.integrations.prometheus.enabled ||
+          (config.integrations.prometheus.push?.enabled ?? false)
+        }
+      >
         <Toggle
           label="Serve metrics server (/metrics)"
           value={config.integrations.prometheus.enabled}
@@ -106,7 +154,7 @@ export function IntegrationsPage() {
           <>
             <Field label="Bind address">
               <input
-                class="w-full rounded-md bg-white/10 px-3 py-1.5 font-mono text-sm"
+                class="w-full rounded-lg border border-white/10 bg-white/10 px-3 py-1.5 font-mono text-sm"
                 value={config.integrations.prometheus.bind}
                 onInput={(e) =>
                   update((c) => ({
@@ -119,10 +167,23 @@ export function IntegrationsPage() {
                 }
               />
             </Field>
-            <p class="text-xs text-white/40">
-              Scrape endpoint:{" "}
-              <span class="font-mono">http://{config.integrations.prometheus.bind}/metrics</span>
-            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs">
+              <span class="text-white/50">
+                Scrape endpoint:{" "}
+                <span class="font-mono text-white/80">
+                  http://{config.integrations.prometheus.bind}/metrics
+                </span>
+              </span>
+              <button
+                type="button"
+                class="rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/75 hover:bg-white/15"
+                onClick={() =>
+                  copyText("prom", `http://${config.integrations.prometheus.bind}/metrics`)
+                }
+              >
+                {copiedKey === "prom" ? "Copied!" : "Copy URL"}
+              </button>
+            </div>
           </>
         )}
 
@@ -190,7 +251,7 @@ export function IntegrationsPage() {
       </SubSection>
 
       {/* OSC */}
-      <SubSection title="OSC">
+      <SubSection title="OSC" active={config.integrations.osc.enabled}>
         <Toggle
           label="Enable OSC output"
           value={config.integrations.osc.enabled}
@@ -234,7 +295,10 @@ export function IntegrationsPage() {
       </SubSection>
 
       {/* Webhooks */}
-      <SubSection title={`Webhooks (${config.integrations.webhooks.length})`}>
+      <SubSection
+        title={`Webhooks (${config.integrations.webhooks.length})`}
+        active={activeWebhooks > 0}
+      >
         {config.integrations.webhooks.map((w, i) => (
           <div key={i} class="rounded-lg bg-white/5 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
@@ -354,15 +418,18 @@ export function IntegrationsPage() {
 
       {/* Sticky save */}
       <div class="sticky bottom-4 z-10 flex items-center justify-end gap-3">
-        {savedAt && Date.now() - savedAt < 3000 && (
-          <span class="text-xs text-emerald-400">Saved!</span>
+        {savedAt && Date.now() - savedAt < 3500 && (
+          <span class="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+            Applied live!
+          </span>
         )}
         <button
-          class="rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-opacity hover:opacity-90"
+          class="rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-opacity hover:opacity-90 disabled:opacity-50"
           style={{ background: "var(--color-pulse)" }}
           onClick={save}
+          disabled={saving}
         >
-          Save
+          {saving ? "Applying…" : "Apply & Save"}
         </button>
       </div>
     </div>
@@ -486,18 +553,41 @@ function HeadersTextarea({
   );
 }
 
-function SubSection({ title, children }: { title: string; children: ComponentChildren }) {
+function SubSection({
+  title,
+  active,
+  children,
+}: {
+  title: string;
+  active?: boolean;
+  children: ComponentChildren;
+}) {
   const [open, setOpen] = useState(true);
   return (
-    <div class="rounded-xl bg-white/[0.03] overflow-hidden">
+    <div class="rounded-2xl border border-white/[0.07] bg-white/[0.03] overflow-hidden">
       <button
-        class="flex w-full items-center justify-between px-4 py-3 text-sm font-medium text-white/70 hover:text-white transition-colors"
+        type="button"
+        class="flex w-full items-center justify-between px-5 py-3.5 text-sm font-semibold text-white/85 hover:text-white transition-colors"
         onClick={() => setOpen((v) => !v)}
       >
-        <span>{title}</span>
+        <span class="flex items-center gap-2.5">
+          <span>{title}</span>
+          {active !== undefined && (
+            <span
+              class={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                active ? "bg-emerald-500/15 text-emerald-300" : "bg-white/5 text-white/35"
+              }`}
+            >
+              <span
+                class={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-white/25"}`}
+              />
+              {active ? "Active" : "Off"}
+            </span>
+          )}
+        </span>
         <span class="text-white/30 text-xs">{open ? "▲" : "▼"}</span>
       </button>
-      {open && <div class="px-4 pb-4 space-y-3">{children}</div>}
+      {open && <div class="px-5 pb-5 space-y-3">{children}</div>}
     </div>
   );
 }

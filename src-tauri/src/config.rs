@@ -45,9 +45,11 @@ impl Default for GeneralConfig {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct BluetoothConfig {
-    /// Saved device address. When set, the engine will auto-connect on start.
+    /// Saved device address. When set and `auto_reconnect` is true, the engine will auto-connect on start.
     pub device_address: Option<String>,
-    /// Auto-reconnect when the device drops.
+    /// Friendly name of the saved device (for display in UI).
+    pub device_name: Option<String>,
+    /// Auto-connect on startup and auto-reconnect when the device drops.
     pub auto_reconnect: bool,
 }
 

@@ -14,8 +14,12 @@ use crate::core::{Engine, EngineEvent, EngineSnapshot};
 
 use super::Integration;
 
-/// Serve the `/metrics` Prometheus endpoint on `bind` (e.g. `"127.0.0.1:9090"`).
-pub async fn serve(engine: Arc<Engine>, bind: String) -> Result<()> {
+/// Spawn the `/metrics` Prometheus endpoint on `bind` (e.g. `"127.0.0.1:9090"`)
+/// and return a [`actix_web::dev::ServerHandle`] for live reload/shutdown.
+pub async fn spawn_server(
+    engine: Arc<Engine>,
+    bind: String,
+) -> Result<actix_web::dev::ServerHandle> {
     use actix_web::{web, App, HttpResponse, HttpServer};
 
     async fn metrics_handler(engine: web::Data<Engine>) -> HttpResponse {
@@ -26,23 +30,44 @@ pub async fn serve(engine: Arc<Engine>, bind: String) -> Result<()> {
     }
 
     let engine_data = web::Data::from(engine);
-    // HttpServer::run() is !Send; run on a dedicated thread.
-    tokio::task::spawn_blocking(move || {
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<actix_web::dev::ServerHandle>>();
+    std::thread::spawn(move || {
         actix_web::rt::System::new().block_on(async move {
-            let server = HttpServer::new(move || {
+            match HttpServer::new(move || {
                 App::new()
                     .app_data(engine_data.clone())
                     .route("/metrics", web::get().to(metrics_handler))
             })
             .workers(1)
-            .bind(&bind)?;
-            tracing::info!(addr = %bind, "Prometheus metrics server listening");
-            server.run().await
-        })
-    })
-    .await
-    .context("Prometheus server thread panicked")?
-    .context("Prometheus serve")
+            .bind(&bind)
+            {
+                Ok(bound) => {
+                    let server = bound.run();
+                    let handle = server.handle();
+                    tracing::info!(addr = %bind, "Prometheus metrics server listening");
+                    let _ = tx.send(Ok(handle));
+                    if let Err(e) = server.await {
+                        tracing::error!(error = %e, addr = %bind, "Prometheus server exited with error");
+                    } else {
+                        tracing::info!(addr = %bind, "Prometheus metrics server stopped");
+                    }
+                }
+                Err(e) => {
+                    let _ = tx.send(Err(anyhow::Error::from(e)
+                        .context(format!("binding Prometheus server on {bind}"))));
+                }
+            }
+        });
+    });
+
+    rx.await
+        .context("Prometheus server startup channel closed")?
+}
+
+/// Serve the `/metrics` Prometheus endpoint on `bind` (e.g. `"127.0.0.1:9090"`).
+pub async fn serve(engine: Arc<Engine>, bind: String) -> Result<()> {
+    let _handle = spawn_server(engine, bind).await?;
+    Ok(())
 }
 
 pub fn render(snap: &EngineSnapshot) -> String {

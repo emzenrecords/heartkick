@@ -154,15 +154,15 @@ impl Engine {
                 device: None,
             });
 
-            // Auto-reconnect with exponential backoff.
+            // Auto-reconnect with exponential backoff (only when enabled in config).
             // Exits immediately if the generation changed (user disconnect / new connect).
             let mut delay = Duration::from_secs(2);
             loop {
-                if gen_arc.load(Ordering::Relaxed) != gen {
+                if gen_arc.load(Ordering::Relaxed) != gen || !me.config.read().bluetooth.auto_reconnect {
                     break;
                 }
                 sleep(delay).await;
-                if gen_arc.load(Ordering::Relaxed) != gen {
+                if gen_arc.load(Ordering::Relaxed) != gen || !me.config.read().bluetooth.auto_reconnect {
                     break;
                 }
 

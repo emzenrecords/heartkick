@@ -4,15 +4,16 @@ use anyhow::{Context, Result};
 use parking_lot::RwLock;
 
 use crate::api;
-use crate::bluetooth;
+use crate::bluetooth::{self, ConnectionState};
 use crate::config::{self, Config};
 use crate::core::{history::SqliteHistory, Engine};
-use crate::integrations::Registry;
+use crate::integrations::IntegrationManager;
 
 /// Handle returned to the app so it can interact with the running daemon.
 pub struct DaemonHandle {
     pub engine: Arc<Engine>,
     pub config: Arc<RwLock<Config>>,
+    pub integrations: Arc<IntegrationManager>,
     pub config_file: std::path::PathBuf,
     pub data_dir: std::path::PathBuf,
 }
@@ -72,63 +73,44 @@ pub async fn start_with_paths(
         });
     }
 
-    // Spawn integrations dispatcher.
-    let registry = Registry::from_config(&config.read(), &engine);
-    tracing::info!(integrations = ?registry.list(), "integrations loaded");
-    registry.spawn(engine.clone());
-
-    // Standalone Prometheus metrics server.
-    {
-        let prom_cfg = config.read().integrations.prometheus.clone();
-        if prom_cfg.enabled {
-            let engine_prom = engine.clone();
-            let bind = prom_cfg.bind.clone();
-            tokio::spawn(async move {
-                if let Err(e) = crate::integrations::prometheus::serve(engine_prom, bind).await {
-                    tracing::error!(error = %e, "Prometheus server exited");
-                }
-            });
-        }
-    }
-
-    // Overlay server.
-    {
-        let overlay_cfg = config.read().integrations.overlay.clone();
-        if overlay_cfg.enabled {
-            let engine_overlay = engine.clone();
-            let bind = overlay_cfg.bind.clone();
-            let custom_html_path = data_dir.join("overlay.html");
-            tokio::spawn(async move {
-                if let Err(e) =
-                    crate::integrations::overlay::serve(engine_overlay, bind, custom_html_path)
-                        .await
-                {
-                    tracing::error!(error = %e, "overlay server exited");
-                }
-            });
-        }
-    }
+    // Start hot-reloadable integration manager (webhooks, OSC, Prometheus, overlay).
+    let integrations = IntegrationManager::start(engine.clone(), &config.read(), data_dir.clone()).await;
 
     if let Some(addr) = auto_connect {
-        let engine_cl = engine.clone();
-        tokio::spawn(async move {
-            loop {
-                if let Err(e) = engine_cl.connect(addr.clone()).await {
-                    tracing::warn!(error = %e, "auto connect failed");
-                    if !auto_reconnect {
+        if auto_reconnect {
+            let engine_cl = engine.clone();
+            let config_cl = config.clone();
+            tokio::spawn(async move {
+                let mut delay = std::time::Duration::from_secs(3);
+                loop {
+                    let (still_enabled, target_addr) = {
+                        let c = config_cl.read();
+                        (c.bluetooth.auto_reconnect, c.bluetooth.device_address.clone())
+                    };
+                    if !still_enabled || target_addr.as_deref() != Some(addr.as_str()) {
                         break;
                     }
-                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                    continue;
+                    // Stop if user already connected to a device manually.
+                    if engine_cl.snapshot().state == ConnectionState::Connected {
+                        break;
+                    }
+                    match engine_cl.connect(addr.clone()).await {
+                        Ok(()) => break,
+                        Err(e) => {
+                            tracing::warn!(error = %e, address = %addr, "auto connect failed; retrying");
+                            tokio::time::sleep(delay).await;
+                            delay = (delay * 2).min(std::time::Duration::from_secs(20));
+                        }
+                    }
                 }
-                break;
-            }
-        });
+            });
+        }
     }
 
     Ok(DaemonHandle {
         engine,
         config,
+        integrations,
         config_file,
         data_dir,
     })

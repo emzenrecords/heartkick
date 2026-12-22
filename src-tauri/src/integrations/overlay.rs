@@ -29,17 +29,22 @@ struct OverlayState {
     custom_html_path: PathBuf,
 }
 
-/// Spawn the overlay server on `bind` (e.g. `"127.0.0.1:9191"`).
-pub async fn serve(engine: Arc<Engine>, bind: String, custom_html_path: PathBuf) -> Result<()> {
+/// Spawn the overlay server on `bind` (e.g. `"127.0.0.1:9191"`) and return a
+/// [`actix_web::dev::ServerHandle`] that can stop it live without restarting the app.
+pub async fn spawn_server(
+    engine: Arc<Engine>,
+    bind: String,
+    custom_html_path: PathBuf,
+) -> Result<actix_web::dev::ServerHandle> {
     let state = web::Data::new(OverlayState {
         engine,
         custom_html_path,
     });
 
-    // HttpServer::run() is !Send; run on a dedicated thread.
-    tokio::task::spawn_blocking(move || {
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<actix_web::dev::ServerHandle>>();
+    std::thread::spawn(move || {
         actix_web::rt::System::new().block_on(async move {
-            let server = HttpServer::new(move || {
+            match HttpServer::new(move || {
                 App::new()
                     .app_data(state.clone())
                     .wrap(Cors::permissive())
@@ -47,14 +52,34 @@ pub async fn serve(engine: Arc<Engine>, bind: String, custom_html_path: PathBuf)
                     .route("/api/bpm", web::get().to(bpm_handler))
             })
             .workers(1)
-            .bind(&bind)?;
-            tracing::info!(%bind, "overlay server listening");
-            server.run().await
-        })
-    })
-    .await
-    .context("overlay server thread panicked")?
-    .context("overlay server")
+            .bind(&bind)
+            {
+                Ok(bound) => {
+                    let server = bound.run();
+                    let handle = server.handle();
+                    tracing::info!(%bind, "overlay server listening");
+                    let _ = tx.send(Ok(handle));
+                    if let Err(e) = server.await {
+                        tracing::error!(error = %e, %bind, "overlay server exited with error");
+                    } else {
+                        tracing::info!(%bind, "overlay server stopped");
+                    }
+                }
+                Err(e) => {
+                    let _ = tx.send(Err(anyhow::Error::from(e)
+                        .context(format!("binding overlay server on {bind}"))));
+                }
+            }
+        });
+    });
+
+    rx.await.context("overlay server startup channel closed")?
+}
+
+/// Spawn the overlay server on `bind` (e.g. `"127.0.0.1:9191"`).
+pub async fn serve(engine: Arc<Engine>, bind: String, custom_html_path: PathBuf) -> Result<()> {
+    let _handle = spawn_server(engine, bind, custom_html_path).await?;
+    Ok(())
 }
 
 /// Serve the overlay HTML. Reads the custom file on every request so edits are

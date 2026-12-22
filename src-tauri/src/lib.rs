@@ -57,6 +57,7 @@ pub fn run() {
             let app_state = cmds::AppState {
                 engine: handle.engine.clone(),
                 config: handle.config.clone(),
+                integrations: handle.integrations.clone(),
                 config_file: handle.config_file.clone(),
                 data_dir: handle.data_dir.clone(),
             };
@@ -76,6 +77,7 @@ pub fn run() {
             cmds::save_config,
             cmds::config_paths,
             cmds::save_device,
+            cmds::clear_device,
             cmds::get_logs,
             cmds::get_overlay_html,
             cmds::save_overlay_html,

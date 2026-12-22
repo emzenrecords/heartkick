@@ -1,3 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="72 52 880 878" width="1024" height="1024">
-  <path d="M512 870 C512 870 102 563 102 307 C102 164 215 82 307 82 C389 82 460 133 512 205 C564 133 635 82 717 82 C809 82 922 164 922 307 C922 563 512 870 512 870Z" fill="#ff3366"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111322"/>
+      <stop offset="100%" stop-color="#221036"/>
+    </linearGradient>
+    <linearGradient id="heart" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff3366"/>
+      <stop offset="55%" stop-color="#f43f8e"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="48" y="48" width="928" height="928" rx="220" fill="url(#bg)" stroke="#ffffff" stroke-opacity="0.12" stroke-width="10"/>
+  <path d="M512 810 C512 810 170 570 170 365 C170 245 262 165 362 165 C430 165 480 205 512 260 C544 205 594 165 662 165 C762 165 854 245 854 365 C854 570 512 810 512 810 Z" fill="url(#heart)"/>
+  <polyline points="235,485 375,485 435,345 515,610 590,415 645,485 790,485" fill="none" stroke="#ffffff" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

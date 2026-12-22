@@ -15,7 +15,13 @@ export const api = {
   getConfig: () => invoke<AppConfig>("get_config"),
   saveConfig: (config: AppConfig) => invoke<void>("save_config", { config }),
   configPaths: () => invoke<{ config: string; data: string }>("config_paths"),
-  saveDevice: (address: string) => invoke<void>("save_device", { address }),
+  saveDevice: (address: string, name?: string | null, autoReconnect = true) =>
+    invoke<void>("save_device", {
+      address,
+      name: name ?? null,
+      autoReconnect,
+    }),
+  clearDevice: () => invoke<void>("clear_device"),
   getLogs: (limit = 200) => invoke<string[]>("get_logs", { limit }),
   getOverlayHtml: () => invoke<string | null>("get_overlay_html"),
   saveOverlayHtml: (html: string) => invoke<void>("save_overlay_html", { html }),

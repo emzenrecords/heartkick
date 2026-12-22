@@ -8,11 +8,13 @@ use crate::api::controller;
 use crate::bluetooth::DeviceInfo;
 use crate::config::Config;
 use crate::core::{Engine, EngineSnapshot};
+use crate::integrations::IntegrationManager;
 
 #[derive(Clone)]
 pub struct AppState {
     pub engine: Arc<Engine>,
     pub config: Arc<parking_lot::RwLock<Config>>,
+    pub integrations: Arc<IntegrationManager>,
     /// Absolute path to the config TOML file.
     pub config_file: std::path::PathBuf,
     /// Absolute path to the data directory.
@@ -79,7 +81,8 @@ pub async fn get_config(state: State<'_, AppState>) -> Result<Config, String> {
 #[tauri::command]
 pub async fn save_config(config: Config, state: State<'_, AppState>) -> Result<(), String> {
     config.save_to(&state.config_file).map_err(map_err)?;
-    *state.config.write() = config;
+    *state.config.write() = config.clone();
+    state.integrations.reload(&config).await.map_err(map_err)?;
     Ok(())
 }
 
@@ -97,13 +100,34 @@ pub async fn config_paths(state: State<'_, AppState>) -> Result<ConfigPaths, Str
     })
 }
 
-/// Save the given address as the auto-connect device and persist config.
+/// Save the given address (and optional friendly name) as the auto-connect device and persist config.
 #[tauri::command]
-pub async fn save_device(address: String, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn save_device(
+    address: String,
+    name: Option<String>,
+    auto_reconnect: Option<bool>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
     let config_to_save = {
         let mut cfg = state.config.write();
         cfg.bluetooth.device_address = Some(address);
-        cfg.bluetooth.auto_reconnect = true;
+        if name.is_some() {
+            cfg.bluetooth.device_name = name;
+        }
+        cfg.bluetooth.auto_reconnect = auto_reconnect.unwrap_or(true);
+        cfg.clone()
+    };
+    config_to_save.save_to(&state.config_file).map_err(map_err)
+}
+
+/// Clear the saved auto-connect device and disable auto-reconnect.
+#[tauri::command]
+pub async fn clear_device(state: State<'_, AppState>) -> Result<(), String> {
+    let config_to_save = {
+        let mut cfg = state.config.write();
+        cfg.bluetooth.device_address = None;
+        cfg.bluetooth.device_name = None;
+        cfg.bluetooth.auto_reconnect = false;
         cfg.clone()
     };
     config_to_save.save_to(&state.config_file).map_err(map_err)

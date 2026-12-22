@@ -8,11 +8,10 @@ import { MetricsPage } from "./pages/MetricsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { LogsPage } from "./pages/LogsPage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
-import { DevicesPage } from "./pages/DevicesPage";
 
 import type { ComponentChildren } from "preact";
 
-type Tab = "home" | "metrics" | "devices" | "integrations" | "settings" | "logs";
+type Tab = "home" | "metrics" | "integrations" | "settings" | "logs";
 
 function IconHeart() {
   return (
@@ -35,24 +34,6 @@ function IconChart() {
       height="18"
     >
       <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-    </svg>
-  );
-}
-
-function IconDevices() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      width="18"
-      height="18"
-    >
-      <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
-      <circle cx="12" cy="9" r="2.5" />
     </svg>
   );
 }
@@ -122,22 +103,37 @@ function IconLogs() {
 const TABS: { id: Tab; icon: ComponentChildren; label: string }[] = [
   { id: "home", icon: <IconHeart />, label: "Home" },
   { id: "metrics", icon: <IconChart />, label: "Metrics" },
-  { id: "devices", icon: <IconDevices />, label: "Devices" },
   { id: "integrations", icon: <IconIntegrations />, label: "Integrations" },
   { id: "settings", icon: <IconSettings />, label: "Settings" },
   { id: "logs", icon: <IconLogs />, label: "Logs" },
 ];
 
-export function HeartIcon({ size = 20 }: { size?: number }) {
+export function HeartIcon({ size = 22 }: { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      fill="var(--color-pulse)"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <path d="M50 85 C50 85 10 55 10 30 C10 16 21 8 30 8 C38 8 45 13 50 20 C55 13 62 8 70 8 C79 8 90 16 90 30 C90 55 50 85 50 85Z" />
+      <defs>
+        <linearGradient id="hk-heart-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#ff3366" />
+          <stop offset="100%" stop-color="#8b5cf6" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M50 88 C50 88 10 58 10 31 C10 17 21 8 32 8 C40 8 46 13 50 20 C54 13 60 8 68 8 C79 8 90 17 90 31 C90 58 50 88 50 88Z"
+        fill="url(#hk-heart-grad)"
+      />
+      <polyline
+        points="22,46 36,46 43,31 51,61 59,40 65,46 78,46"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
     </svg>
   );
 }
@@ -209,10 +205,10 @@ function App() {
                   ? "bg-amber-500/10 text-amber-400 hover:bg-amber-500/15"
                   : "bg-white/5 text-white/40 hover:bg-white/8 hover:text-white/60"
               }`}
-              onClick={() => setTab("devices")}
+              onClick={() => setTab("settings")}
             >
               <div class="font-medium capitalize">{snapshot?.state ?? "Disconnected"}</div>
-              <div class="mt-0.5 opacity-60">Tap to manage devices</div>
+              <div class="mt-0.5 opacity-60">Open Settings to pair</div>
             </button>
           )}
         </aside>
@@ -224,12 +220,17 @@ function App() {
             style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
           >
             {tab === "home" && (
-              <HomePage snapshot={snapshot} onGoToDevices={() => setTab("devices")} />
+              <HomePage
+                snapshot={snapshot}
+                onGoToSettings={() => setTab("settings")}
+                onGoToMetrics={() => setTab("metrics")}
+              />
             )}
             {tab === "metrics" && <MetricsPage snapshot={snapshot} recent={recent} />}
-            {tab === "devices" && <DevicesPage snapshot={snapshot} />}
             {tab === "integrations" && <IntegrationsPage />}
-            {tab === "settings" && <SettingsPage onLocaleChange={setLocale} />}
+            {tab === "settings" && (
+              <SettingsPage snapshot={snapshot} onLocaleChange={setLocale} />
+            )}
             {tab === "logs" && <LogsPage />}
           </div>
         </main>

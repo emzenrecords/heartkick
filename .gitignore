@@ -30,3 +30,6 @@ target
 
 # Android SDK local paths
 src-tauri/gen/android/local.properties
+
+# Local downloaded build artifacts
+dist-windows/
